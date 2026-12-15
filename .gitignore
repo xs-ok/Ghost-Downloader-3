@@ -45,3 +45,5 @@ browser_extension/firefox/
 
 # Android 是独立的私有仓库
 /android/
+
+*仓库管理入口.vbs

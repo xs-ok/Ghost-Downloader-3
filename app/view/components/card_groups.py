@@ -129,6 +129,9 @@ class DraftCardGroup(TitledCardGroup):
         super().addCard(card)
         self.updateGeometry()
 
+    def cardByUrl(self, url: str) -> QWidget | None:
+        return self._cardByUrl.get(url)
+
     def setUrls(self, urls: list[str]) -> None:
         keep = set(urls)
         for url in list(self._cardByUrl):

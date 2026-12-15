@@ -262,7 +262,7 @@ class BilibiliPack(FeaturePack):
 
     def optionCards(self, task: Task, parent: QWidget | None = None) -> list[OptionCard]:
         from app.view.components.option_cards import OutputFolderCard
-        return [OutputFolderCard(parent, initial=task.outputFolder)]
+        return [OutputFolderCard.forTask(task, parent)]
 
     async def activate(self) -> None:
         self.account.fetchAccountInfo()

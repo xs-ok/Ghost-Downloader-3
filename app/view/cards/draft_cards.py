@@ -27,6 +27,7 @@ if TYPE_CHECKING:
 class DraftCard(QWidget):
     categoryPicked = Signal(str)
     editRequested = Signal()
+    nameEdited = Signal()
 
     def __init__(
         self,
@@ -100,6 +101,13 @@ class DraftCard(QWidget):
         self.iconLabel.setImage(QFileIconProvider().icon(QFileInfo(self._task.name)).pixmap(16, 16))
         self.iconLabel.setFixedSize(16, 16)
 
+    def refresh(self) -> None:
+        self.nameLabel.setText(self._task.name)
+        self.nameEdit.setText(self._task.name)
+        self._refreshFileIcon()
+        self._refreshCategoryButton()
+        self._refreshConflictIcon()
+
     def _onNameEditRequested(self) -> None:
         self.nameLabel.hide()
         self.nameEdit.setText(self._task.name)
@@ -117,6 +125,7 @@ class DraftCard(QWidget):
             self._refreshFileIcon()
             self._refreshCategoryButton()
             self._refreshConflictIcon()
+            self.nameEdited.emit()
         self.nameEdit.hide()
         self.nameLabel.show()
 
@@ -184,6 +193,10 @@ class MultiFileDraftCard(DraftCard):
         super()._bind()
         if self._selectFilesButton is not None:
             self._selectFilesButton.clicked.connect(self._onSelectFilesClicked)
+
+    def refresh(self) -> None:
+        super().refresh()
+        self._refreshSummary()
 
     def _onSelectFilesClicked(self) -> None:
         dialog = self.fileSelectDialog(self.task, self._categoryService, self.window())

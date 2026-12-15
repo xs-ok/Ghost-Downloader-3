@@ -329,6 +329,8 @@ class Task:
         self.name = toSafeFilename(name, fallback=self.name or "download")
 
     def setOptions(self, options: dict) -> None:
+        if isinstance(name := options.get("name"), str):
+            self.setName(name)
         newFolder = options.get("outputFolder")
         if isinstance(newFolder, (str, Path)):
             self.outputFolder = Path(newFolder)

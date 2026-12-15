@@ -294,10 +294,9 @@ class TaskCard(CardWidget):
                 label.show()
 
         nameFormatter = self.nameFormats.get(task.status)
-        if nameFormatter:
-            text = nameFormatter(task, speed, receivedBytes)
-            if text is not None:
-                self.nameLabel.setText(text)
+        text = nameFormatter(task, speed, receivedBytes) if nameFormatter else task.name
+        if text is not None:
+            self.nameLabel.setText(text)
 
         self._refreshForStatus(task)
         self._refreshButtons()
@@ -421,7 +420,7 @@ class TaskCard(CardWidget):
         dialog = self._featureService.createEditDialog(self._task, self.window())
         dialog.exec()
         dialog.deleteLater()
-        self.refresh()
+        self.refresh(force=True)
 
     def _openDrawer(self) -> None:
         self._featureService.createTaskDrawer(self._task, self.window()).show()

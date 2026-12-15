@@ -225,6 +225,28 @@ async def test_edit_folder_onto_taken_name_numbers_task(engine, downloadFolder):
     assert namesIn(downloadFolder) == ["new"]
 
 
+async def test_edit_moves_held_file_to_new_folder_and_name(engine, downloadFolder, tmp_path):
+    task = buildTask()
+    engine.taskService.add(task, autoStart=False)
+    moved = tmp_path / "moved"
+
+    engine.taskService.edit(task, {"outputFolder": str(moved), "name": "b.zip"})
+
+    assert (task.outputFolder, task.name) == (moved, "b.zip")
+    assert namesIn(moved) == ["b.zip"]
+
+
+async def test_edit_announces_edited_task(engine, downloadFolder):
+    task = buildTask()
+    engine.taskService.add(task, autoStart=False)
+    edited = []
+    engine.taskService.taskEdited.connect(edited.append)
+
+    engine.taskService.edit(task, {"name": "b.zip"})
+
+    assert edited == [task]
+
+
 async def test_edit_folder_into_blocked_folder_keeps_finished_task(engine, downloadFolder, blockedFolder):
     failed = []
     engine.taskService.editFailed.connect(lambda task, error: failed.append(str(error)))

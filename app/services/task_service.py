@@ -272,6 +272,7 @@ class TaskQueue:
 
 class TaskService:
     taskAdded = Signal(object)
+    taskEdited = Signal(object)
     taskRemoved = Signal(str)
     taskStarted = Signal(object)
     taskPaused = Signal(object)
@@ -461,6 +462,7 @@ class TaskService:
             else:
                 if task.outputFolder != previousFolder:
                     saveLastOutputFolder(task.outputFolder)
+                self.taskEdited.emit(task)
             self._flushSoon()
             self._schedule(task)
         self._cancelWork(task, finished=onStopped)

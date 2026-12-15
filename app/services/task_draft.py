@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from collections.abc import Callable
 from typing import Any, TYPE_CHECKING
@@ -22,6 +22,7 @@ class DraftItem:
     task: Task | None = None
     error: TaskError | None = None
     categoryOverride: str | None = None
+    optionsOverride: dict[str, Any] = field(default_factory=dict)
     confirmedOptions: dict | None = None
     confirmedAutoStart: bool = True
 
@@ -84,6 +85,14 @@ class TaskDraft:
         item.categoryOverride = categoryId
         if item.task is not None:
             item.task.category = categoryId
+        self.itemsChanged.emit()
+
+    def setUrlOptions(self, url: str, options: dict[str, Any]) -> None:
+        item = self.itemByUrl(url)
+        if item is None or item.task is None:
+            return
+        item.optionsOverride.update(options)
+        item.task.setOptions(self._buildOptions(item))
         self.itemsChanged.emit()
 
     def setUrls(self, urls: list[str]) -> None:
@@ -210,6 +219,7 @@ class TaskDraft:
 
     def _buildOptions(self, item: DraftItem) -> dict[str, Any]:
         options = self._baseOptions.copy()
+        options.update(item.optionsOverride)
         if item.categoryOverride is not None:
             options["category"] = item.categoryOverride
         return options

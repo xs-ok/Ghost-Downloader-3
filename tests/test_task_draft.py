@@ -162,6 +162,19 @@ async def test_add_applies_chosen_folder_and_category(engine, draft, downloadFol
     assert (task.category, task.outputFolder) == ("cat_video", downloadFolder / "chosen")
 
 
+async def test_edit_link_keeps_options_after_base_change(engine, draft, downloadFolder, tmp_path):
+    draft.setUrls([A])
+    await waitUntil(lambda: all(draft.taskByUrl(url) is not None for url in [A]))
+    chosen = tmp_path / "chosen"
+    draft.setUrlOptions(A, {"outputFolder": str(chosen), "name": "renamed.zip"})
+    draft.setBaseOptions({"outputFolder": str(downloadFolder / "base")})
+
+    draft.confirm(autoStart=False)
+
+    [task] = engine.taskService.tasks
+    assert (task.outputFolder, task.name) == (chosen, "renamed.zip")
+
+
 async def test_add_into_blocked_folder_keeps_task_in_draft(engine, draft, blockedFolder):
     draft.addFailed.connect(lambda tasks, error: draft.addParsedTasks(tasks))
     draft.setUrls([A, B])

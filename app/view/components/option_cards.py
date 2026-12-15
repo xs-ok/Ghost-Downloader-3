@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QCoreApplication, Qt
+from PySide6.QtCore import QCoreApplication, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QSizePolicy, QWidget
 from qfluentwidgets import (
@@ -15,6 +15,7 @@ from qfluentwidgets import (
 from app.config.cfg import cfg, currentHeaders, currentOutputFolder
 
 if TYPE_CHECKING:
+    from app.models.task import Task
     from PySide6.QtGui import QPaintEvent
 
 PROFILE_FAMILY_LABELS = {
@@ -88,19 +89,35 @@ class OptionCard(QWidget):
 
 
 class OutputFolderCard(OptionCard):
+    fileNamePicked = Signal(str)
 
-    def __init__(self, parent: QWidget | None = None, *, initial: Path | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, *, initial: Path | None = None,
+                 fileName: str | None = None, fileNameProvider: Callable[[], str] | None = None) -> None:
         super().__init__(parent)
         from app.view.components.editors import FolderPicker
 
+        self._initialFileName = fileName
+        self._fileName = fileName
+        self._isFileNameChanged = False
         self.setFixedHeight(50)
         self.iconWidget = IconWidget(FluentIcon.DOWNLOAD, self)
         self.iconWidget.setFixedSize(16, 16)
         self.titleLabel = BodyLabel(self.tr("选择下载路径"), self)
-        self.folderPicker = FolderPicker(lambda: cfg.downloadFolder.value, self.tr("默认"), self)
+        if fileName is not None:
+            fileNameProvider = lambda: self._fileName or ""
+        self.folderPicker = FolderPicker(
+            lambda: cfg.downloadFolder.value, self.tr("默认"), self, fileName=fileNameProvider
+        )
+        self.folderPicker.fileNamePicked.connect(self._onFileNamePicked)
         self.folderPicker.setPath(str(initial or currentOutputFolder()))
 
         self._initLayout()
+
+    @classmethod
+    def forTask(cls, task: Task, parent: QWidget | None = None) -> OutputFolderCard:
+        if task.hasOutputFile and not task.isOutputFolder:
+            return cls(parent, initial=task.outputFolder, fileName=task.name)
+        return cls(parent, initial=task.outputFolder)
 
     def _initLayout(self) -> None:
         layout = QHBoxLayout(self)
@@ -111,11 +128,26 @@ class OutputFolderCard(OptionCard):
         layout.addStretch(1)
         layout.addWidget(self.folderPicker, stretch=3)
 
-    def options(self) -> dict[str, Path]:
-        return {"outputFolder": Path(self.folderPicker.path())}
+    def options(self) -> dict[str, Path | str]:
+        options: dict[str, Path | str] = {"outputFolder": Path(self.folderPicker.path())}
+        if self._fileName is not None and self._isFileNameChanged:
+            options["name"] = self._fileName
+        return options
 
     def reset(self) -> None:
         self.folderPicker.setPath(str(currentOutputFolder()))
+        if self._initialFileName is not None:
+            self._fileName = self._initialFileName
+            self._isFileNameChanged = False
+
+    def refreshFileName(self) -> None:
+        self.folderPicker.refreshFileName()
+
+    def _onFileNamePicked(self, fileName: str) -> None:
+        if self._fileName is not None:
+            self._isFileNameChanged = self._fileName != fileName
+            self._fileName = fileName
+        self.fileNamePicked.emit(fileName)
 
 
 class SubworkerCountCard(OptionCard):

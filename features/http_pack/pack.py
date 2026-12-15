@@ -242,7 +242,7 @@ def buildOptionCards(task: Task, parent: QWidget | None = None) -> list[OptionCa
     if not isinstance(step, HttpTaskStep):
         return []
     return [
-        OutputFolderCard(parent, initial=task.outputFolder),
+        OutputFolderCard.forTask(task, parent),
         HeadersEditCard(parent, initial=step.headers),
         ClientProfileCard(parent, initial=step.clientProfile, initialUserAgent=step.userAgent),
         SubworkerCountCard(parent, initial=step.subworkerCount),
@@ -271,4 +271,3 @@ class HttpPack(FeaturePack):
 
     def editCards(self, task: Task, parent: QWidget | None = None) -> list[OptionCard]:
         return buildEditCards(task, parent)
-

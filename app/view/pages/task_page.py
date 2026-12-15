@@ -281,6 +281,7 @@ class TaskPage(QWidget):
 
     def _bind(self) -> None:
         self._taskService.taskAdded.connect(self._onTaskAdded, owner=self)
+        self._taskService.taskEdited.connect(self._onTaskEdited, owner=self)
         self._taskService.taskRemoved.connect(self._onTaskRemoved, owner=self)
         self._taskService.taskStarted.connect(self._onTaskStarted, owner=self)
         self._taskService.taskPaused.connect(self._onTaskStopped, owner=self)
@@ -880,6 +881,11 @@ class TaskPage(QWidget):
         self._refreshListTimer.start()
 
     def _onFileDisappeared(self, task: Task) -> None:
+        card = self._liveCards.get(task.taskId)
+        if card is not None:
+            card.refresh(force=True)
+
+    def _onTaskEdited(self, task: Task) -> None:
         card = self._liveCards.get(task.taskId)
         if card is not None:
             card.refresh(force=True)

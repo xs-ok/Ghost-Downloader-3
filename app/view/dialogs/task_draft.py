@@ -15,7 +15,7 @@ from qfluentwidgets import (
 )
 
 from app.config.cfg import cfg
-from app.view.cards.draft_cards import FailedDraftCard
+from app.view.cards.draft_cards import DraftCard, FailedDraftCard
 from app.view.components.card_groups import DraftCardGroup, OptionCardGroup
 from app.view.components.editors import AutoSizingEdit, addRecentFolder
 from app.view.components.option_cards import OutputFolderCard, SubworkerCountCard
@@ -125,7 +125,10 @@ class TaskDraftDialog(MessageBoxBase):
         self.buttonLayout.insertWidget(0, self.downloadButton, 1, Qt.AlignmentFlag.AlignVCenter)
         self.cancelButton.setText(self.tr("取消"))
 
-        self.optionGroup.addCard(OutputFolderCard(self.optionGroup))
+        self.outputFolderCard = OutputFolderCard(
+            self.optionGroup, fileNameProvider=self._toDraftFileName
+        )
+        self.optionGroup.addCard(self.outputFolderCard)
         self.optionGroup.addCard(SubworkerCountCard(self.optionGroup))
 
     def _initLayout(self) -> None:
@@ -155,6 +158,7 @@ class TaskDraftDialog(MessageBoxBase):
         self.downloadButton.dropDownClicked.connect(lambda: self._accept(autoStart=False))
         self.batchButton.clicked.connect(self._onBatchClicked)
         self.importButton.clicked.connect(self._onImportClicked)
+        self.outputFolderCard.fileNamePicked.connect(self._onOutputFileNamePicked)
 
     def showStandalone(self) -> None:
         from app.platform.desktop import raiseWindow
@@ -305,6 +309,7 @@ class TaskDraftDialog(MessageBoxBase):
         card = self._featureService.draftCard(task, self.draftGroup)
         card.categoryPicked.connect(lambda cid: self._draft.setUrlCategory(url, cid))
         card.editRequested.connect(lambda u=url: self._onEditRequested(u))
+        card.nameEdited.connect(lambda u=url: self._onDraftNameEdited(u))
         self.draftGroup.addCard(url, card)
         self._refreshStats()
 
@@ -315,8 +320,38 @@ class TaskDraftDialog(MessageBoxBase):
         if task is None:
             return
         dialog = DraftEditDialog(task, self._featureService.optionCards(task, self.window()), self.window())
-        dialog.exec()
+        if dialog.exec():
+            self._draft.setUrlOptions(url, dialog.cardGroup.options())
+            self._refreshDraftCard(url)
         dialog.deleteLater()
+
+    def _toDraftFileName(self) -> str:
+        items = self._draft.items()
+        if len(items) != 1 or items[0].task is None:
+            return ""
+        task = items[0].task
+        return task.name if task.hasOutputFile and not task.isOutputFolder else ""
+
+    def _onOutputFileNamePicked(self, fileName: str) -> None:
+        items = self._draft.items()
+        if len(items) != 1:
+            return
+        task = items[0].task
+        if task is None or not task.hasOutputFile or task.isOutputFolder:
+            return
+        self._draft.setUrlOptions(items[0].url, {"name": fileName})
+        self._draft.setBaseOptions(self.optionGroup.options())
+        self._refreshDraftCard(items[0].url)
+
+    def _onDraftNameEdited(self, url: str) -> None:
+        task = self._draft.taskByUrl(url)
+        if task is not None:
+            self._draft.setUrlOptions(url, {"name": task.name})
+
+    def _refreshDraftCard(self, url: str) -> None:
+        card = self.draftGroup.cardByUrl(url)
+        if isinstance(card, DraftCard):
+            card.refresh()
 
     def _onParseFailed(self, url: str, error: TaskError) -> None:
         if url not in self._urls():
@@ -354,11 +389,13 @@ class TaskDraftDialog(MessageBoxBase):
 
     def _onItemsChanged(self) -> None:
         self.draftGroup.setUrls([item.url for item in self._draft.items() if item.task or item.error])
+        self.outputFolderCard.refreshFileName()
         self._refreshStats()
 
     def _onCleared(self) -> None:
         self.draftGroup.clear()
         self.draftGroup.updateStats(0, 0, 0)
+        self.outputFolderCard.refreshFileName()
 
     def _refreshStats(self) -> None:
         tasks = [self._draft.taskByUrl(url) for url in self._draft.urls()]

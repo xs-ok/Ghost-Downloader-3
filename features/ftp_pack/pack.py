@@ -207,6 +207,6 @@ class FtpPack(FeaturePack):
         if step is None:
             return []
         return [
-            OutputFolderCard(parent, initial=task.outputFolder),
+            OutputFolderCard.forTask(task, parent),
             SubworkerCountCard(parent, initial=step.subworkerCount),
         ]

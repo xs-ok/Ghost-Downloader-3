@@ -5,7 +5,7 @@ from typing import Callable, Final
 
 from PySide6.QtCore import QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QSizePolicy, QWidget
+from PySide6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QSizePolicy, QWidget
 from qfluentwidgets import (
     Action, BodyLabel, CaptionLabel, FluentIcon, LineEdit, PlainTextEdit,
     RoundMenu, ToolTipFilter, TransparentToolButton,
@@ -68,11 +68,14 @@ class AutoSizingLineEdit(LineEdit):
 
 class FolderPicker(QWidget):
     pathChanged = Signal(str)
+    fileNamePicked = Signal(str)
 
-    def __init__(self, pinnedPath: Callable[[], str], pinnedLabel: str, parent=None):
+    def __init__(self, pinnedPath: Callable[[], str], pinnedLabel: str, parent=None,
+                 *, fileName: Callable[[], str] | None = None):
         super().__init__(parent)
         self._pinnedPath = pinnedPath
         self._pinnedLabel = pinnedLabel
+        self._fileName = fileName
         self.lineEdit = AutoSizingLineEdit(self)
         self.menuAction = Action(FluentIcon.ARROW_DOWN, self.tr("常用文件夹"), self)
         self.browseButton = TransparentToolButton(FluentIcon.FOLDER, self)
@@ -85,8 +88,8 @@ class FolderPicker(QWidget):
         self.lineEdit.setMinimumWidth(200)
         self.lineEdit.addAction(self.menuAction)
         self.browseButton.setFixedSize(28, 28)
-        self.browseButton.setToolTip(self.tr("浏览文件夹"))
         self.browseButton.installEventFilter(ToolTipFilter(self.browseButton))
+        self.refreshFileName()
 
     def _initLayout(self) -> None:
         layout = QHBoxLayout(self)
@@ -103,6 +106,10 @@ class FolderPicker(QWidget):
     def path(self) -> str:
         return self.lineEdit.text().strip()
 
+    def refreshFileName(self) -> None:
+        fileName = self._fileName() if self._fileName else ""
+        self.browseButton.setToolTip(self.tr("另存为") if fileName else self.tr("浏览文件夹"))
+
     def setPath(self, path: str) -> None:
         self.lineEdit.setText(path)
         self.lineEdit.setModified(False)
@@ -117,9 +124,32 @@ class FolderPicker(QWidget):
         self._onPathPicked(self.path())
 
     def _onBrowseClicked(self) -> None:
+        if self._fileName is not None and (fileName := self._fileName()):
+            self._onSavePathBrowseClicked(fileName)
+            return
         folder = QFileDialog.getExistingDirectory(self.window(), self.tr("选择文件夹"), self.path())
         if folder:
             self._onPathPicked(folder)
+
+    def _onSavePathBrowseClicked(self, fileName: str) -> None:
+        suffix = Path(fileName).suffix
+        dialog = QFileDialog(self.window(), self.tr("另存为"), self.path())
+        dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+        dialog.setFileMode(QFileDialog.FileMode.AnyFile)
+        dialog.setOption(QFileDialog.Option.DontConfirmOverwrite)
+        if suffix:
+            dialog.setDefaultSuffix(suffix[1:])
+        dialog.selectFile(fileName)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        paths = dialog.selectedFiles()
+        if not paths:
+            return
+        path = Path(paths[0])
+        if suffix and not path.suffix:
+            path = path.with_suffix(suffix)
+        self._onPathPicked(str(path.parent))
+        self.fileNamePicked.emit(path.name)
 
     def _openMenu(self, isAnimated: bool = True) -> None:
         menu = RoundMenu(parent=self)

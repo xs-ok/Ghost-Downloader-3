@@ -240,7 +240,7 @@ class M3U8Pack(FeaturePack):
         step = task.mainStep
 
         cards: list[OptionCard] = [
-            OutputFolderCard(parent, initial=task.outputFolder),
+            OutputFolderCard.forTask(task, parent),
             HeadersEditCard(parent, initial=step.headers),
         ]
         if includeTrackEdit and step.status != TaskStatus.COMPLETED:
